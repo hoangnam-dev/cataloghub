@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CatalogHub.Api/CatalogHub.Api.csproj" />
+    <Project Path="src/CatalogHub.Application/CatalogHub.Application.csproj" />
+    <Project Path="src/CatalogHub.Domain/CatalogHub.Domain.csproj" />
+    <Project Path="src/CatalogHub.Infrastructure/CatalogHub.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CatalogHub.Api.IntegrationTests/CatalogHub.Api.IntegrationTests.csproj" />
+  </Folder>
+</Solution>
