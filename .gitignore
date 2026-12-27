@@ -47,5 +47,3 @@ Thumbs.db
 .agents/
 
 docs/*
-!docs/design-decisions.md
-!docs/huong-dan-theo-layer.md

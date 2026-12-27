@@ -5,60 +5,134 @@ using CatalogHub.Application.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using CatalogHub.Application.Interfaces.Services;
 using CatalogHub.Domain.Entities;
-using System;
-using System.Collections.Generic;
-using System.Text;
+using CatalogHub.Application.Common.Results;
+using CatalogHub.Application.Common.Persistence;
+using CatalogHub.Application.Common.Pagination;
+using CatalogHub.Application.Common.Time;
+using CatalogHub.Domain.Enums;
 
 namespace CatalogHub.Application.Services
 {
-    public class ProductService(IApplicationDbContext context, IMapper mapper) : IProductService
+    public class ProductService(IApplicationDbContext context, IMapper mapper, TimeProvider timeProvider) : IProductService
     {
-        public async Task<IEnumerable<ProductDto>> GetAllAsync()
+        public async Task<PagedResult<ProductListItem>> GetStorefrontListAsync(ProductQuery query, CancellationToken cancellationToken)
         {
-            return await mapper.ProjectTo<ProductDto>(context.Products.AsNoTracking()).ToListAsync();
+            var products = context.Products.Where(p => p.Status == ProductStatus.Published).AsNoTracking();
+
+            if (!string.IsNullOrEmpty(query.Search))
+            {
+                var term = query.Search.ToLowerInvariant();
+                products = products.Where(p => p.Name.ToLower().Contains(term) || p.Slug.ToLower().Contains(term));
+            }
+
+            var data = await products
+                .OrderBy(p => p.Slug)
+                .ToPagedResultAsync(
+                    query,
+                    p => new ProductListItem(p.Id, p.Name, p.Slug),
+                    cancellationToken
+                );
+
+
+            return data;
         }
 
-        public async Task<ProductDto?> GetByIdAsync(Guid id)
+        public async Task<ProductDetailDto?> GetStorefrontBySlugAsync(string slug, CancellationToken cancellationToken)
+        {
+            var query = context.Products.AsNoTracking().Where(product => product.Slug == slug && product.Status == ProductStatus.Published);
+            return await mapper.ProjectTo<ProductDetailDto>(query).SingleOrDefaultAsync(cancellationToken);
+        }
+
+        public async Task<PagedResult<ProductListItem>> GetListAsync(ProductQuery query, CancellationToken cancellationToken)
+        {
+            var products = context.Products.AsNoTracking();
+
+            if (!string.IsNullOrEmpty(query.Search))
+            {
+                var term = query.Search.ToLowerInvariant();
+                products = products.Where(p => p.Name.ToLower().Contains(term) || p.Slug.ToLower().Contains(term));
+            }
+
+            var data = await products
+                .OrderBy(p => p.Slug)
+                .ToPagedResultAsync(
+                    query,
+                    p => new ProductListItem(p.Id, p.Name, p.Slug),
+                    cancellationToken
+                );
+
+
+            return data;
+        }
+
+        public async Task<ProductDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
         {
             var query = context.Products.AsNoTracking().Where(product => product.Id == id);
-            return await mapper.ProjectTo<ProductDto>(query).SingleOrDefaultAsync();
+            return await mapper.ProjectTo<ProductDto>(query).SingleOrDefaultAsync(cancellationToken);
         }
 
-        public async Task<ProductDto> AddAsync(ProductCreateDto productCreate)
+        public async Task<ProductDto> AddAsync(ProductCreateDto productCreate, CancellationToken cancellationToken)
         {
-            var product = mapper.Map<Product>(productCreate);
-            
+            var nowUtc = timeProvider.GetUtcNowMicroseconds();
+
+            var product = new Product(
+                id: Guid.NewGuid(),
+                brandId: productCreate.BrandId,
+                defaultVariantId: productCreate.DefaultVariantId,
+                warrantyPolicyId: productCreate.WarrantyPolicyId,
+                name: productCreate.Name,
+                productCreate.Slug,
+                model: productCreate.Model,
+                shortDescription: productCreate.ShortDescription,
+                description: productCreate.Description,
+                status: productCreate.Status,
+                seoTitle: productCreate.SeoTitle,
+                seoDescription: productCreate.SeoDescription,
+                createdAt: nowUtc
+            );
+
             context.Products.Add(product);
-            
-            var result = await context.SaveChangesAsync();
-            if (result <= 0)
-                throw new Exception("Failed to save product");
-            
+            await context.SaveChangesAsync(cancellationToken);
+
             return mapper.Map<ProductDto>(product);
         }
 
-        public async Task<bool> UpdateAsync(Guid id, ProductUpdateDto productUpdate)
+        public async Task<ChangeResult> UpdateAsync(Guid id, ProductUpdateDto productUpdate, long expectedVersion, CancellationToken cancellationToken)
         {
-            var product = await context.Products.SingleOrDefaultAsync(p => p.Id == id);
-            if (product is null) return false;
+            var product = await context.Products.SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
+            if (product is null) return ChangeResult.NotFound;
+            if (product.Version != expectedVersion) return ChangeResult.VersionMismatch;
 
-            mapper.Map(productUpdate, product);
+            var nowUtc = timeProvider.GetUtcNowMicroseconds();
 
-            // product.UpdatedAt = DateTime.UtcNow;
-            
-            var result = await context.SaveChangesAsync();
-            return result > 0;
+            product.UpdateDetails(
+                name: productUpdate.Name,
+                slug: productUpdate.Slug,
+                model: productUpdate.Model,
+                shortDescription: productUpdate.ShortDescription,
+                description: productUpdate.Description,
+                seoTitle: productUpdate.SeoTitle,
+                seoDescription: productUpdate.SeoDescription,
+                nowUtc: nowUtc
+            );
+
+            product.UpdateBrand(productUpdate.BrandId, nowUtc);
+            product.UpdateDefaultVariant(productUpdate.DefaultVariantId, nowUtc);
+            product.UpdateWarrantyPolicy(productUpdate.WarrantyPolicyId, nowUtc);
+            product.ChangeStatus(productUpdate.Status, nowUtc);
+
+            return await context.SaveWithConcurrencyAsync(cancellationToken);
         }
 
-        public async Task<bool> DeleteAsync(Guid id)
+        public async Task<ChangeResult> DeleteAsync(Guid id, long expectedVersion, CancellationToken cancellationToken)
         {
-            var product = await context.Products.SingleOrDefaultAsync(p => p.Id == id);
-            if(product is null) return false;
+            var product = await context.Products.SingleOrDefaultAsync(p => p.Id == id, cancellationToken);
+            if (product is null) return ChangeResult.NotFound;
+            if (product.Version != expectedVersion) return ChangeResult.VersionMismatch;
 
             context.Products.Remove(product);
 
-            var result = await context.SaveChangesAsync();
-            return result > 0;
+            return await context.SaveWithConcurrencyAsync(cancellationToken);
         }
     }
 }

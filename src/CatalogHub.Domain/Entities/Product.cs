@@ -1,9 +1,9 @@
-using System;
 using CatalogHub.Domain.Enums;
+using CatalogHub.Domain.Interfaces;
 
 namespace CatalogHub.Domain.Entities
 {
-    public class Product
+    public class Product : IVersionedEntity
     {
         public const int NameMaxLength = 300;
         public const int SlugMaxLength = 350;
@@ -32,14 +32,11 @@ namespace CatalogHub.Domain.Entities
             DateTime createdAt
         )
         {
-            ValidateDetails(name, slug, model, seoTitle, seoDescription);
+            ValidateDetails(name, slug, model, shortDescription, description, seoTitle, seoDescription);
+            DomainGuard.RequiredUtc(createdAt);
             if (!Enum.IsDefined(typeof(ProductStatus), status))
             {
-                throw new ArgumentException($"The {nameof(status)} is not a valid value.", nameof(status));
-            }
-            if (createdAt == default || createdAt.Kind != DateTimeKind.Utc)
-            {
-                throw new ArgumentException("Creation time must be a valid UTC value.", nameof(createdAt));
+                throw new ArgumentException($"The {nameof(status)} is not a valid value", nameof(status));
             }
 
             Id = DomainGuard.RequiredGuid(id, nameof(id));
@@ -80,18 +77,15 @@ namespace CatalogHub.Domain.Entities
         public DateTime CreatedAt { get; private set; }
         public DateTime? UpdatedAt { get; private set; }
         public DateTime? PublishedAt { get; private set; }
+        public long Version { get; private set; } = 1;
 
         public void ChangeStatus(ProductStatus status, DateTime nowUtc)
         {
             if (!Enum.IsDefined(typeof(ProductStatus), status))
             {
-                throw new ArgumentException($"The {nameof(status)} is not a valid value.", nameof(status));
+                throw new ArgumentException($"The {nameof(status)} is not a valid value", nameof(status));
             }
-
-            if (nowUtc == default || nowUtc.Kind != DateTimeKind.Utc)
-            {
-                throw new ArgumentException("The current time must be a valid UTC value.", nameof(nowUtc));
-            }
+            DomainGuard.RequiredUtc(nowUtc);
 
             if (Status == status)
             {
@@ -117,12 +111,9 @@ namespace CatalogHub.Domain.Entities
             DateTime nowUtc
         )
         {
-            if (nowUtc == default || nowUtc.Kind != DateTimeKind.Utc)
-            {
-                throw new ArgumentException("The current time must be a valid UTC value.", nameof(nowUtc));
-            }
+            DomainGuard.RequiredUtc(nowUtc);
 
-            ValidateDetails(name, slug, model, seoTitle, seoDescription);
+            ValidateDetails(name, slug, model, shortDescription, description, seoTitle, seoDescription);
 
             bool unChanged =
                 Name == name &&
@@ -148,21 +139,78 @@ namespace CatalogHub.Domain.Entities
             UpdatedAt = nowUtc;
         }
 
+        public void UpdateBrand(Guid brandId, DateTime nowUtc)
+        {
+            DomainGuard.RequiredGuid(brandId, nameof(brandId));
+            DomainGuard.RequiredUtc(nowUtc);
+
+            if (BrandId == brandId)
+            {
+                return;
+            }
+
+            BrandId = brandId;
+            UpdatedAt = nowUtc;
+        }
+
+        public void UpdateDefaultVariant(Guid? defaultVariantId, DateTime nowUtc)
+        {
+            if (defaultVariantId.HasValue)
+            {
+                DomainGuard.RequiredGuid(defaultVariantId.Value, nameof(defaultVariantId));
+            }
+            DomainGuard.RequiredUtc(nowUtc);
+
+            if (DefaultVariantId == defaultVariantId)
+            {
+                return;
+            }
+
+            DefaultVariantId = defaultVariantId;
+            UpdatedAt = nowUtc;
+        }
+
+        public void UpdateWarrantyPolicy(Guid? warrantyPolicyId, DateTime nowUtc)
+        {
+            if (warrantyPolicyId.HasValue)
+            {
+                DomainGuard.RequiredGuid(warrantyPolicyId.Value, nameof(warrantyPolicyId));
+            }
+            DomainGuard.RequiredUtc(nowUtc);
+
+            if (WarrantyPolicyId == warrantyPolicyId)
+            {
+                return;
+            }
+
+            WarrantyPolicyId = warrantyPolicyId;
+            UpdatedAt = nowUtc;
+        }
+
         private static void ValidateDetails(
             string name,
             string slug,
             string? model,
+            string? shortDescription,
+            string? description,
             string? seoTitle,
             string? seoDescription
         )
         {
             DomainGuard.RequiredString(name, nameof(name));
             DomainGuard.RequiredString(slug, nameof(slug));
+
             DomainGuard.EnsureMaxLength(name, NameMaxLength, nameof(name));
             DomainGuard.EnsureMaxLength(slug, SlugMaxLength, nameof(slug));
             DomainGuard.EnsureMaxLength(model, ModelMaxLength, nameof(model));
             DomainGuard.EnsureMaxLength(seoTitle, SeoTitleMaxLength, nameof(seoTitle));
             DomainGuard.EnsureMaxLength(seoDescription, SeoDescriptionMaxLength, nameof(seoDescription));
+
+            DomainGuard.EnsureNoNullCharacters(model);
+            DomainGuard.EnsureNoNullCharacters(shortDescription);
+            DomainGuard.EnsureNoNullCharacters(description);
+            DomainGuard.EnsureNoNullCharacters(seoTitle);
+            DomainGuard.EnsureNoNullCharacters(seoDescription);
         }
     }
 }

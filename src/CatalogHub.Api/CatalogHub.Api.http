@@ -4,3 +4,8 @@ GET {{CatalogHub.Api_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+
+GET {{CatalogHub.Api_HostAddress}}/api/brands?search=acer&page=1&pageSize=20
+Accept: application/json
+
+###

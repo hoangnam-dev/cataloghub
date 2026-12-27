@@ -12,12 +12,15 @@ namespace CatalogHub.Application
     {
         public static IServiceCollection AddApplicationDI(this IServiceCollection services)
         {
+            services.AddSingleton(TimeProvider.System);
             services.AddAutoMapper(cfg =>
             {
                 cfg.AddProfile<ProductProfile>();
+                cfg.AddProfile<BrandProfile>();
             });
 
             services.AddScoped<IProductService, ProductService>();
+            services.AddScoped<IBrandService, BrandService>();
 
             return services;
         }

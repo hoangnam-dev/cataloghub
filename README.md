@@ -2,9 +2,14 @@
 
 ## Kiến trúc
 
-CatalogHub dùng Clean Architecture. Application triển khai use case với EF Core
-qua `IApplicationDbContext`. Infrastructure cung cấp `AppDbContext` và cấu hình
-PostgreSQL. Xem [hướng dẫn triển khai theo từng layer](docs/huong-dan-theo-layer.md).
+CatalogHub dùng Clean Architecture theo [DD-003](docs/design-decisions.md#dd-003-use-ef-core-in-application).
+Service trong Application truy vấn và lưu dữ liệu bằng EF Core qua `IApplicationDbContext`.
+Infrastructure triển khai `AppDbContext`, cấu hình entity và quản lý migration PostgreSQL.
+Xem [hướng dẫn triển khai theo từng layer](docs/huong-dan-theo-layer.md).
+
+[CRUD Brand](docs/brand-crud.md) có ví dụ gọi API, cách dùng `ETag` và hướng dẫn kiểm thử.
+Nếu database đã có Product, hãy [kiểm tra Brand và slug trùng](docs/brand-crud.md#nâng-cấp-database) trước khi chạy trọn bộ migration.
+Các endpoint ghi chưa có authentication và authorization, chỉ nên mở trong môi trường được kiểm soát.
 
 ## Công nghệ
 

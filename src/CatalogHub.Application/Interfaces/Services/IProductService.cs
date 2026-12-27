@@ -1,17 +1,20 @@
-﻿using CatalogHub.Application.DTOs;
+﻿using CatalogHub.Application.Common.Pagination;
+using CatalogHub.Application.Common.Results;
+using CatalogHub.Application.DTOs;
 using CatalogHub.Application.DTOs.Products;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
-namespace CatalogHub.Application.Interfaces.Services
+namespace CatalogHub.Application.Interfaces.Services;
+
+public interface IProductService
 {
-    public interface IProductService
-    {
-        Task<IEnumerable<ProductDto>> GetAllAsync();
-        Task<ProductDto?> GetByIdAsync(Guid id);
-        Task<ProductDto> AddAsync(ProductCreateDto productCreate);
-        Task<bool> UpdateAsync(Guid id, ProductUpdateDto productUpdate);
-        Task<bool> DeleteAsync(Guid id);
-    }
+    // Retrieves a paginated list of products for the storefront based on the provided query parameters
+    Task<PagedResult<ProductListItem>> GetStorefrontListAsync(ProductQuery query, CancellationToken cancellationToken);
+    Task<ProductDetailDto?> GetStorefrontBySlugAsync(string slug, CancellationToken cancellationToken);
+
+    // Retrieves a paginated list of products for the admin based on the provided query parameters
+    Task<PagedResult<ProductListItem>> GetListAsync(ProductQuery query, CancellationToken cancellationToken);
+    Task<ProductDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+    Task<ProductDto> AddAsync(ProductCreateDto productCreate, CancellationToken cancellationToken);
+    Task<ChangeResult> UpdateAsync(Guid id, ProductUpdateDto productUpdate, long version, CancellationToken cancellationToken);
+    Task<ChangeResult> DeleteAsync(Guid id, long version, CancellationToken cancellationToken);
 }

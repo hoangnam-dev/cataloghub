@@ -13,8 +13,7 @@ namespace CatalogHub.Application.Mappings
         public ProductProfile()
         {
             CreateMap<Product, ProductDto>();
-            CreateMap<ProductCreateDto, Product>();
-            CreateMap<ProductUpdateDto, Product>();
+            CreateMap<Product, ProductDetailDto>();
         }
     }
 }

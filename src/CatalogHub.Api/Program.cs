@@ -3,6 +3,7 @@ using CatalogHub.Application;
 using CatalogHub.Infrastructure;
 using System.Diagnostics;
 using Serilog;
+using CatalogHub.Api.Http;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -38,9 +39,23 @@ builder.Services.AddApplicationDI();
 builder.Services.AddInfrastructureDI(builder.Configuration);
 
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.OperationFilter<ConcurrencyOpenApi>();
+});
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddOperationTransformer((operation, context, _) =>
+    {
+        ConcurrencyOpenApi.Describe(
+            operation,
+            context.Description
+        );
+
+        return Task.CompletedTask;
+    });
+});
 
 var app = builder.Build();
 
